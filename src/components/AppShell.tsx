@@ -15,12 +15,7 @@ const menuItems = [
   { label: "Groups", route: "/groups", symbol: "♧" },
   { label: "Tasks", route: "/tasks", symbol: "☑" },
   { label: "Progress", route: "/progress", symbol: "▥" },
-  { label: "Discussion", route: "/discussions", symbol: "☰" },
-];
-
-const bottomItems = [
-  { label: "Profile", route: "/profile", symbol: "◉" },
-  { label: "Settings", route: "/settings", symbol: "⚙" },
+  { label: "Discussion", route: "/discussion", symbol: "☰" },
 ];
 
 export default function AppShell({
@@ -93,8 +88,6 @@ export default function AppShell({
           <Text style={[styles.sectionLabel, { marginTop: 24 }]}>
             ACCOUNT
           </Text>
-
-          {bottomItems.map(renderMenuItem)}
 
           <TouchableOpacity
             style={styles.menuItem}

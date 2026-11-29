@@ -228,12 +228,6 @@ export default function DashboardScreen() {
               route: "/discussions",
               symbol: "☰",
             },
-            {
-              title: "Profile",
-              desc: "Manage your account",
-              route: "/profile",
-              symbol: "◉",
-            },
           ].map((item) => (
             <TouchableOpacity
               key={item.title}

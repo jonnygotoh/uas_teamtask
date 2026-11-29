@@ -4,14 +4,19 @@ import { hash } from "bcryptjs";
 import { createToken } from "../../../lib/auth";
 
 export async function POST(request: Request) {
+  console.log("========== REGISTER API HIT ==========");
+
   try {
+    // 1. Read request body
     const body = await request.json();
+
+    console.log("REGISTER BODY RECEIVED");
 
     const name = String(body.name ?? "").trim();
     const email = String(body.email ?? "").trim().toLowerCase();
     const password = String(body.password ?? "");
 
-    // Validate required fields
+    // 2. Validate input
     if (!name || !email || !password) {
       return Response.json(
         {
@@ -22,7 +27,6 @@ export async function POST(request: Request) {
       );
     }
 
-    // Validate name
     if (name.length > 100) {
       return Response.json(
         {
@@ -33,7 +37,6 @@ export async function POST(request: Request) {
       );
     }
 
-    // Validate email format
     const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
     if (!emailRegex.test(email)) {
@@ -46,7 +49,6 @@ export async function POST(request: Request) {
       );
     }
 
-    // Validate password length
     if (password.length < 8) {
       return Response.json(
         {
@@ -57,13 +59,24 @@ export async function POST(request: Request) {
       );
     }
 
-    // Check existing email
-    const [existingUsers] = await pool.execute<any>(
-      `SELECT user_id FROM users WHERE email = ?`,
+    console.log("REGISTER VALIDATION PASSED");
+
+    // 3. Check database connection
+    const [connectionTest] = await pool.execute(
+      "SELECT 1 AS connected"
+    );
+
+    console.log("MYSQL CONNECTION SUCCESS:", connectionTest);
+
+    // 4. Check duplicate email
+    const [existingUsers]: any = await pool.execute(
+      "SELECT user_id FROM users WHERE email = ?",
       [email]
     );
 
     if (existingUsers.length > 0) {
+      console.log("EMAIL ALREADY EXISTS");
+
       return Response.json(
         {
           success: false,
@@ -73,25 +86,37 @@ export async function POST(request: Request) {
       );
     }
 
-    // Hash password
+    // 5. Hash password
     const hashedPassword = await hash(password, 10);
 
-    // Insert user
-    const [result] = await pool.execute<any>(
+    console.log("PASSWORD HASH SUCCESS");
+
+    // 6. Insert user into MySQL
+    const [insertResult]: any = await pool.execute(
       `INSERT INTO users (name, email, password)
        VALUES (?, ?, ?)`,
       [name, email, hashedPassword]
     );
 
-    const user_id = result.insertId;
+    console.log("MYSQL INSERT RESULT:", insertResult);
 
-    // Create JWT token
+    if (!insertResult.insertId) {
+      throw new Error("User insert failed: no insertId returned");
+    }
+
+    const user_id = insertResult.insertId;
+
+    // 7. Create JWT token
     const token = createToken({
       user_id,
       name,
       email,
     });
 
+    console.log("REGISTER SUCCESS:", user_id);
+    console.log("========== REGISTER END ==========");
+
+    // 8. Return success only after successful insert
     return Response.json(
       {
         success: true,
@@ -105,15 +130,15 @@ export async function POST(request: Request) {
       },
       { status: 201 }
     );
-
   } catch (error: any) {
-    console.error("REGISTER ERROR:", error);
+    console.error("========== REGISTER ERROR ==========");
+    console.error(error);
+    console.error("========== REGISTER END ERROR ==========");
 
     return Response.json(
       {
         success: false,
-        message: "Registration failed",
-        error: error.message,
+        message: error.message || "Registration failed",
       },
       { status: 500 }
     );

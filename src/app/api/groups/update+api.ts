@@ -1,60 +1,76 @@
 
-import db from "../../../lib/db";
+import { pool } from "../../../lib/db";
 
 export async function PUT(request: Request) {
   try {
     const body = await request.json();
 
-    const { group_id, group_name, user_id } = body;
+    const groupId = Number(body.group_id);
+    const groupName = String(body.group_name || "").trim();
+    const projectId = Number(body.project_id);
 
-    if (!group_id || !group_name || !user_id) {
+    if (!groupId || !groupName || !projectId) {
       return Response.json(
         {
           success: false,
-          message: "group_id, group_name, and user_id are required",
+          message: "Group ID, group name and project ID are required.",
         },
         { status: 400 }
       );
     }
 
-    const [groups]: any = await db.query(
-      `SELECT g.group_id, g.project_id
-       FROM groups g
-       JOIN project_members pm
-         ON pm.project_id = g.project_id
-       WHERE g.group_id = ?
-         AND pm.user_id = ?`,
-      [group_id, user_id]
+    // Check group exists
+    const [groups]: any = await pool.query(
+      "SELECT group_id FROM groups WHERE group_id = ? LIMIT 1",
+      [groupId]
     );
 
-    if (groups.length === 0) {
+    if (!groups.length) {
       return Response.json(
         {
           success: false,
-          message: "Group not found or access denied",
+          message: "Group not found.",
         },
-        { status: 403 }
+        { status: 404 }
       );
     }
 
-    await db.query(
-      `UPDATE groups
-       SET group_name = ?
-       WHERE group_id = ?`,
-      [group_name.trim(), group_id]
+    // Check project exists
+    const [projects]: any = await pool.query(
+      "SELECT project_id FROM projects WHERE project_id = ? LIMIT 1",
+      [projectId]
+    );
+
+    if (!projects.length) {
+      return Response.json(
+        {
+          success: false,
+          message: "Project not found.",
+        },
+        { status: 404 }
+      );
+    }
+
+    await pool.query(
+      `
+      UPDATE groups
+      SET group_name = ?, project_id = ?
+      WHERE group_id = ?
+      `,
+      [groupName, projectId, groupId]
     );
 
     return Response.json({
       success: true,
-      message: "Group updated successfully",
+      message: "Group updated successfully.",
     });
-  } catch (error) {
+  } catch (error: any) {
     console.error("Update group error:", error);
 
     return Response.json(
       {
         success: false,
-        message: "Failed to update group",
+        message: error.message || "Failed to update group.",
       },
       { status: 500 }
     );

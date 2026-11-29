@@ -1,76 +1,66 @@
+
 import { pool } from "../../../lib/db";
 
 export async function POST(request: Request) {
-  let connection;
-
   try {
     const body = await request.json();
 
-    const user_id = Number(body.user_id);
-    const project_name = String(body.project_name ?? "").trim();
-    const description = body.description ?? null;
+    const { user_id, project_name, description } = body;
 
-    if (!Number.isInteger(user_id) || user_id <= 0 || !project_name) {
+    if (!user_id || !project_name?.trim()) {
       return Response.json(
         {
           success: false,
-          message: "Valid user_id and project_name are required",
+          message: "user_id and project_name are required",
         },
         { status: 400 }
       );
     }
 
-    connection = await pool.getConnection();
+    const connection = await pool.getConnection();
 
-    await connection.beginTransaction();
+    try {
+      await connection.beginTransaction();
 
-    const [result] = await connection.execute<any>(
-      `INSERT INTO projects (project_name, description, created_by)
-       VALUES (?, ?, ?)`,
-      [project_name, description, user_id]
-    );
+      const [projectResult]: any = await connection.execute(
+        `INSERT INTO projects
+         (project_name, description, created_by)
+         VALUES (?, ?, ?)`,
+        [project_name.trim(), description || null, user_id]
+      );
 
-    const project_id = result.insertId;
+      const project_id = projectResult.insertId;
 
-    await connection.execute<any>(
-      `INSERT INTO project_members (project_id, user_id)
-       VALUES (?, ?)`,
-      [project_id, user_id]
-    );
+      await connection.execute(
+        `INSERT INTO project_members (project_id, user_id)
+         VALUES (?, ?)`,
+        [project_id, user_id]
+      );
 
-    await connection.commit();
+      await connection.commit();
 
-    return Response.json(
-      {
+      return Response.json({
         success: true,
         message: "Project created successfully",
         data: {
           project_id,
-          project_name,
-          description,
+          project_name: project_name.trim(),
+          description: description || null,
           created_by: user_id,
         },
-      },
-      { status: 201 }
-    );
-  } catch (error: any) {
-    if (connection) {
+      });
+    } catch (error) {
       await connection.rollback();
-    }
-
-    console.error("CREATE PROJECT ERROR:", error);
-
-    return Response.json(
-      {
-        success: false,
-        message: "Failed to create project",
-        error: error.message,
-      },
-      { status: 500 }
-    );
-  } finally {
-    if (connection) {
+      throw error;
+    } finally {
       connection.release();
     }
+  } catch (error) {
+    console.error("Project create error:", error);
+
+    return Response.json(
+      { success: false, message: "Failed to create project" },
+      { status: 500 }
+    );
   }
 }

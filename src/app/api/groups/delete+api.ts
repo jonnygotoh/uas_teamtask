@@ -1,61 +1,80 @@
 
-import db from "../../../lib/db";
+import { pool } from "../../../lib/db";
 
 export async function DELETE(request: Request) {
+  let connection: any;
+
   try {
     const body = await request.json();
+    const groupId = Number(body.group_id);
 
-    const { group_id, user_id } = body;
-
-    if (!group_id || !user_id) {
+    if (!groupId) {
       return Response.json(
         {
           success: false,
-          message: "group_id and user_id are required",
+          message: "Group ID is required.",
         },
         { status: 400 }
       );
     }
 
-    const [groups]: any = await db.query(
-      `SELECT g.group_id, g.project_id
-       FROM groups g
-       JOIN project_members pm
-         ON pm.project_id = g.project_id
-       WHERE g.group_id = ?
-         AND pm.user_id = ?`,
-      [group_id, user_id]
+    connection = await pool.getConnection();
+
+    await connection.beginTransaction();
+
+    const [groups]: any = await connection.query(
+      "SELECT group_id FROM groups WHERE group_id = ? FOR UPDATE",
+      [groupId]
     );
 
-    if (groups.length === 0) {
+    if (!groups.length) {
+      await connection.rollback();
+
       return Response.json(
         {
           success: false,
-          message: "Group not found or access denied",
+          message: "Group not found.",
         },
-        { status: 403 }
+        { status: 404 }
       );
     }
 
-    await db.query(
-      `DELETE FROM groups
-       WHERE group_id = ?`,
-      [group_id]
+    // Keep tasks but detach them from the group.
+    await connection.query(
+      "UPDATE tasks SET group_id = NULL WHERE group_id = ?",
+      [groupId]
     );
+
+    await connection.query(
+      "DELETE FROM groups WHERE group_id = ?",
+      [groupId]
+    );
+
+    await connection.commit();
 
     return Response.json({
       success: true,
-      message: "Group deleted successfully",
+      message: "Group deleted successfully. Tasks were preserved.",
     });
-  } catch (error) {
+  } catch (error: any) {
+    if (connection) {
+      try {
+        await connection.rollback();
+      } catch {}
+    }
+
     console.error("Delete group error:", error);
 
     return Response.json(
       {
         success: false,
-        message: "Failed to delete group",
+        message: error.message || "Failed to delete group.",
       },
       { status: 500 }
     );
+  } finally {
+    if (connection) {
+      connection.release();
+    }
   }
 }

@@ -1,6 +1,7 @@
 
 import React from "react";
-import { View, Text, StyleSheet } from "react-native";
+import { View, Text, StyleSheet, Pressable } from "react-native";
+import { router } from "expo-router";
 import AppShell from "../components/AppShell";
 import { SectionCard } from "../components/UI";
 
@@ -8,16 +9,27 @@ export default function DiscussionsScreen() {
   return (
     <AppShell
       title="Discussion"
-      subtitle="Communicate with your project members"
+      subtitle="Communicate with your project team"
     >
-      <SectionCard title="Project Discussion">
-        <View style={styles.empty}>
-          <Text style={styles.symbol}>☰</Text>
-          <Text style={styles.title}>Discussion</Text>
-          <Text style={styles.description}>
-            Share messages, discuss project updates and
-            communicate with your team.
-          </Text>
+      <SectionCard title="Discussion Management">
+        <View style={styles.container}>
+          <Pressable
+            style={styles.primary}
+            onPress={() => router.push("/discussions/add")}
+          >
+            <Text style={styles.primaryText}>
+              + Create Discussion Room
+            </Text>
+          </Pressable>
+
+          <Pressable
+            style={styles.secondary}
+            onPress={() => router.push("/discussions/list")}
+          >
+            <Text style={styles.secondaryText}>
+              View Discussion Rooms
+            </Text>
+          </Pressable>
         </View>
       </SectionCard>
     </AppShell>
@@ -25,25 +37,27 @@ export default function DiscussionsScreen() {
 }
 
 const styles = StyleSheet.create({
-  empty: {
+  container: {
+    gap: 15,
+  },
+  primary: {
+    backgroundColor: "#2563EB",
+    padding: 16,
+    borderRadius: 12,
     alignItems: "center",
-    padding: 40,
   },
-  symbol: {
-    fontSize: 45,
-    color: "#EA580C",
-  },
-  title: {
-    fontSize: 20,
+  primaryText: {
+    color: "#FFFFFF",
     fontWeight: "bold",
-    color: "#111827",
-    marginTop: 15,
   },
-  description: {
-    color: "#9CA3AF",
-    textAlign: "center",
-    marginTop: 10,
-    maxWidth: 400,
-    lineHeight: 22,
+  secondary: {
+    backgroundColor: "#E5E7EB",
+    padding: 16,
+    borderRadius: 12,
+    alignItems: "center",
+  },
+  secondaryText: {
+    color: "#1F2937",
+    fontWeight: "bold",
   },
 });

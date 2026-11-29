@@ -11,9 +11,7 @@ export default function RootLayout() {
       <Stack.Screen name="groups" />
       <Stack.Screen name="tasks" />
       <Stack.Screen name="progress" />
-      <Stack.Screen name="discussions" />
-      <Stack.Screen name="profile" />
-      <Stack.Screen name="settings" />
+      <Stack.Screen name="discussion" />
     </Stack>
   );
 }

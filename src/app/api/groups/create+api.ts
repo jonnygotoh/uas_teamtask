@@ -1,86 +1,63 @@
+
 import { pool } from "../../../lib/db";
 
 export async function POST(request: Request) {
   try {
     const body = await request.json();
 
-    const user_id = Number(body.user_id);
-    const project_id = Number(body.project_id);
-    const group_name = String(body.group_name ?? "").trim();
+    const groupName = String(body.group_name || "").trim();
+    const projectId = Number(body.project_id);
+    const createdBy = Number(body.created_by);
 
-    // Validate input
-    if (
-      !Number.isInteger(user_id) ||
-      user_id <= 0 ||
-      !Number.isInteger(project_id) ||
-      project_id <= 0 ||
-      !group_name
-    ) {
+    if (!groupName || !projectId || !createdBy) {
       return Response.json(
         {
           success: false,
-          message: "user_id, project_id and group_name are required",
+          message: "Group name, project ID and user ID are required.",
         },
         { status: 400 }
       );
     }
 
-    if (group_name.length > 100) {
-      return Response.json(
-        {
-          success: false,
-          message: "Group name must not exceed 100 characters",
-        },
-        { status: 400 }
-      );
-    }
-
-    // Check project membership
-    const [members] = await pool.execute<any>(
-      `SELECT project_member_id
-       FROM project_members
-       WHERE project_id = ? AND user_id = ?`,
-      [project_id, user_id]
+    // Check project exists
+    const [projects]: any = await pool.query(
+      "SELECT project_id FROM projects WHERE project_id = ? LIMIT 1",
+      [projectId]
     );
 
-    if (members.length === 0) {
+    if (!projects.length) {
       return Response.json(
         {
           success: false,
-          message: "You are not a member of this project",
+          message: "Project not found.",
         },
-        { status: 403 }
+        { status: 404 }
       );
     }
 
-    // Create group
-    const [result] = await pool.execute<any>(
-      `INSERT INTO groups (group_name, project_id, created_by)
-       VALUES (?, ?, ?)`,
-      [group_name, project_id, user_id]
+    const [result]: any = await pool.query(
+      `
+      INSERT INTO groups (group_name, project_id, created_by)
+      VALUES (?, ?, ?)
+      `,
+      [groupName, projectId, createdBy]
     );
 
     return Response.json(
       {
         success: true,
-        message: "Group created successfully",
-        data: {
-          group_id: result.insertId,
-          group_name,
-          project_id,
-          created_by: user_id,
-        },
+        message: "Group created successfully.",
+        group_id: result.insertId,
       },
       { status: 201 }
     );
   } catch (error: any) {
-    console.error("CREATE GROUP ERROR:", error);
+    console.error("Create group error:", error);
 
     return Response.json(
       {
         success: false,
-        message: "Failed to create group",
-        error: error.message,
+        message: error.message || "Failed to create group.",
       },
       { status: 500 }
     );
