@@ -1,71 +1,35 @@
 
 import React from "react";
-import {
-  View,
-  Text,
-  TouchableOpacity,
-  StyleSheet,
-} from "react-native";
-import { useRouter } from "expo-router";
-
+import { View, Text, TouchableOpacity, StyleSheet } from "react-native";
+import { router } from "expo-router";
 import AppShell from "../components/AppShell";
 import { SectionCard } from "../components/UI";
 
 export default function GroupsScreen() {
-  const router = useRouter();
-
   return (
-    <AppShell
-      title="Groups"
-      subtitle="Organize project members into groups"
-    >
+    <AppShell title="Groups" subtitle="Manage your project groups">
       <SectionCard title="Group Management">
         <View style={styles.container}>
-          <Text style={styles.description}>
-            Create and manage groups, projects, tasks,
-            and team discussions.
-          </Text>
-
           <TouchableOpacity
-            style={[styles.button, styles.createButton]}
+            style={styles.button}
             onPress={() => router.push("/groups/add")}
           >
-            <Text style={styles.buttonTitle}>+ Create Group</Text>
-            <Text style={styles.buttonDescription}>
-              Create a new project group
-            </Text>
+            <Text style={styles.buttonText}>+ Add Group</Text>
           </TouchableOpacity>
 
           <TouchableOpacity
-            style={[styles.button, styles.readButton]}
+            style={[styles.button, styles.secondary]}
             onPress={() => router.push("/groups/list")}
           >
-            <Text style={styles.buttonTitle}>View Groups</Text>
-            <Text style={styles.buttonDescription}>
-              View groups and their projects, tasks and discussions
-            </Text>
-          </TouchableOpacity>
-
-          <TouchableOpacity
-            style={[styles.button, styles.updateButton]}
-            onPress={() => router.push("/groups/update")}
-          >
-            <Text style={styles.buttonTitle}>Update Group</Text>
-            <Text style={styles.buttonDescription}>
-              Change group information
-            </Text>
-          </TouchableOpacity>
-
-          <TouchableOpacity
-            style={[styles.button, styles.deleteButton]}
-            onPress={() => router.push("/groups/delete")}
-          >
-            <Text style={styles.buttonTitle}>Delete Group</Text>
-            <Text style={styles.buttonDescription}>
-              Remove an existing group
-            </Text>
+            <Text style={styles.buttonText}>View Groups</Text>
           </TouchableOpacity>
         </View>
+      </SectionCard>
+
+      <SectionCard title="About Groups">
+        <Text style={styles.description}>
+          Create and manage groups, assign projects and organize team tasks.
+        </Text>
       </SectionCard>
     </AppShell>
   );
@@ -73,38 +37,25 @@ export default function GroupsScreen() {
 
 const styles = StyleSheet.create({
   container: {
-    padding: 10,
-  },
-  description: {
-    color: "#6B7280",
-    marginBottom: 20,
-    lineHeight: 22,
+    gap: 12,
   },
   button: {
-    padding: 18,
-    borderRadius: 12,
-    marginBottom: 15,
+    backgroundColor: "#2563eb",
+    padding: 16,
+    borderRadius: 10,
+    alignItems: "center",
   },
-  createButton: {
-    backgroundColor: "#2563EB",
+  secondary: {
+    backgroundColor: "#475569",
   },
-  readButton: {
-    backgroundColor: "#059669",
-  },
-  updateButton: {
-    backgroundColor: "#F59E0B",
-  },
-  deleteButton: {
-    backgroundColor: "#DC2626",
-  },
-  buttonTitle: {
-    color: "#FFFFFF",
-    fontSize: 17,
+  buttonText: {
+    color: "#ffffff",
     fontWeight: "bold",
+    fontSize: 15,
   },
-  buttonDescription: {
-    color: "#FFFFFF",
-    marginTop: 6,
-    opacity: 0.9,
+  description: {
+    color: "#64748b",
+    fontSize: 14,
+    lineHeight: 22,
   },
 });

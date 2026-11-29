@@ -3,20 +3,27 @@ import { pool } from "../../../lib/db";
 
 export async function GET() {
   try {
-    const [rows]: any = await pool.query(`
-      SELECT
+    const [rows]: any = await pool.query(
+      `SELECT
         g.group_id,
         g.group_name,
         g.project_id,
         g.created_by,
         g.created_at,
         p.project_name,
-        p.description AS project_description
-      FROM groups g
+        u.name AS creator_name,
+        (
+          SELECT COUNT(*)
+          FROM tasks t
+          WHERE t.group_id = g.group_id
+        ) AS total_tasks
+      FROM \`groups\` g
       LEFT JOIN projects p
-        ON g.project_id = p.project_id
-      ORDER BY g.group_id DESC
-    `);
+        ON p.project_id = g.project_id
+      LEFT JOIN users u
+        ON u.user_id = g.created_by
+      ORDER BY g.group_id DESC`
+    );
 
     return Response.json({
       success: true,

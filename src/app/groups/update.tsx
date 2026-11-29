@@ -1,79 +1,152 @@
 
-import React, { useState } from "react";
+import React, { useEffect, useState } from "react";
 import {
   View,
   Text,
   TextInput,
   TouchableOpacity,
   StyleSheet,
+  Platform,
   Alert,
+  ActivityIndicator,
 } from "react-native";
-
+import { router, useLocalSearchParams } from "expo-router";
 import AppShell from "../../components/AppShell";
 import { SectionCard } from "../../components/UI";
 
+const USER_ID = 1;
+
 export default function UpdateGroupScreen() {
-  const [groupId, setGroupId] = useState("");
+  const params = useLocalSearchParams();
+  const groupId = Number(params.group_id);
+
   const [groupName, setGroupName] = useState("");
   const [projectId, setProjectId] = useState("");
-  const [loading, setLoading] = useState(false);
+  const [loading, setLoading] = useState(true);
+  const [saving, setSaving] = useState(false);
 
-  const updateGroup = async () => {
-    if (!groupId.trim() || !groupName.trim() || !projectId.trim()) {
-      Alert.alert("Validation", "Fill in all fields.");
+  const notify = (message: string) => {
+    if (Platform.OS === "web") {
+      window.alert(message);
+    } else {
+      Alert.alert("Information", message);
+    }
+  };
+
+  useEffect(() => {
+    if (!groupId || !Number.isFinite(groupId)) {
+      notify("Invalid Group ID.");
+      router.replace("/groups/list");
       return;
     }
 
-    try {
-      setLoading(true);
+    loadGroup();
+  }, [groupId]);
 
+  const loadGroup = async () => {
+    setLoading(true);
+
+    try {
+      const response = await fetch(
+        `/api/groups/detail?group_id=${groupId}`
+      );
+
+      const data = await response.json();
+
+      if (!response.ok || data.success !== true) {
+        throw new Error(data.message || "Failed to load group.");
+      }
+
+      const group = data.group;
+
+      if (!group) {
+        throw new Error("Group not found.");
+      }
+
+      setGroupName(group.group_name ?? "");
+      setProjectId(String(group.project_id ?? ""));
+    } catch (error: any) {
+      notify(error.message || "Failed to load group.");
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  const handleUpdate = async () => {
+    if (!groupName.trim()) {
+      notify("Group name cannot be empty.");
+      return;
+    }
+
+    if (!projectId.trim() || !Number.isInteger(Number(projectId))) {
+      notify("Please enter a valid Project ID.");
+      return;
+    }
+
+    setSaving(true);
+
+    try {
       const response = await fetch("/api/groups/update", {
         method: "PUT",
         headers: {
           "Content-Type": "application/json",
         },
         body: JSON.stringify({
-          group_id: Number(groupId),
+          group_id: groupId,
           group_name: groupName.trim(),
           project_id: Number(projectId),
+          created_by: USER_ID,
         }),
       });
 
       const data = await response.json();
 
-      if (!response.ok || data.success === false) {
-        throw new Error(data.message || "Failed to update group");
+      if (!response.ok || data.success !== true) {
+        throw new Error(data.message || "Failed to update group.");
       }
 
-      Alert.alert("Success", "Group updated successfully!");
-
-      setGroupId("");
-      setGroupName("");
-      setProjectId("");
+      if (Platform.OS === "web") {
+        window.alert("Group updated successfully!");
+        router.replace("/groups/list");
+      } else {
+        Alert.alert("Success", "Group updated successfully.", [
+          {
+            text: "OK",
+            onPress: () => router.replace("/groups/list"),
+          },
+        ]);
+      }
     } catch (error: any) {
-      Alert.alert("Error", error.message || "Failed to update group");
+      notify(error.message || "Failed to update group.");
     } finally {
-      setLoading(false);
+      setSaving(false);
     }
   };
 
+  if (loading) {
+    return (
+      <AppShell title="Update Group" subtitle="Edit group information">
+        <SectionCard title="Loading">
+          <ActivityIndicator size="large" />
+        </SectionCard>
+      </AppShell>
+    );
+  }
+
   return (
-    <AppShell
-      title="Update Group"
-      subtitle="Edit your group information"
-    >
+    <AppShell title="Update Group" subtitle="Edit group information">
       <SectionCard title="Group Information">
-        <View style={styles.container}>
+        <View style={styles.form}>
           <Text style={styles.label}>Group ID</Text>
+
           <TextInput
-            style={styles.input}
-            value={groupId}
-            onChangeText={setGroupId}
-            keyboardType="numeric"
-            placeholder="Enter Group ID"
+            style={[styles.input, styles.readonly]}
+            value={String(groupId)}
+            editable={false}
           />
 
-          <Text style={styles.label}>New Group Name</Text>
+          <Text style={styles.label}>Group Name</Text>
+
           <TextInput
             style={styles.input}
             value={groupName}
@@ -82,6 +155,7 @@ export default function UpdateGroupScreen() {
           />
 
           <Text style={styles.label}>Project ID</Text>
+
           <TextInput
             style={styles.input}
             value={projectId}
@@ -91,13 +165,22 @@ export default function UpdateGroupScreen() {
           />
 
           <TouchableOpacity
-            style={styles.button}
-            onPress={updateGroup}
-            disabled={loading}
+            style={[styles.button, saving && styles.disabled]}
+            onPress={handleUpdate}
+            disabled={saving}
           >
-            <Text style={styles.buttonText}>
-              {loading ? "Updating..." : "Update Group"}
-            </Text>
+            {saving ? (
+              <ActivityIndicator color="#ffffff" />
+            ) : (
+              <Text style={styles.buttonText}>Save Changes</Text>
+            )}
+          </TouchableOpacity>
+
+          <TouchableOpacity
+            style={styles.backButton}
+            onPress={() => router.replace("/groups/list")}
+          >
+            <Text style={styles.backText}>Cancel</Text>
           </TouchableOpacity>
         </View>
       </SectionCard>
@@ -106,32 +189,44 @@ export default function UpdateGroupScreen() {
 }
 
 const styles = StyleSheet.create({
-  container: {
-    padding: 10,
+  form: {
+    gap: 12,
   },
   label: {
-    fontWeight: "bold",
-    color: "#374151",
-    marginBottom: 8,
-    marginTop: 10,
+    fontWeight: "600",
+    color: "#334155",
   },
   input: {
     borderWidth: 1,
-    borderColor: "#D1D5DB",
-    borderRadius: 10,
+    borderColor: "#cbd5e1",
     padding: 12,
-    marginBottom: 15,
-    backgroundColor: "#FFFFFF",
-    color: "#111827",
+    borderRadius: 8,
+    fontSize: 15,
+    color: "#0f172a",
+  },
+  readonly: {
+    backgroundColor: "#f1f5f9",
   },
   button: {
-    backgroundColor: "#F59E0B",
+    backgroundColor: "#2563eb",
     padding: 15,
     borderRadius: 10,
     alignItems: "center",
+    marginTop: 8,
+  },
+  disabled: {
+    opacity: 0.6,
   },
   buttonText: {
-    color: "#FFFFFF",
+    color: "#ffffff",
     fontWeight: "bold",
+  },
+  backButton: {
+    padding: 12,
+    alignItems: "center",
+  },
+  backText: {
+    color: "#475569",
+    fontWeight: "600",
   },
 });

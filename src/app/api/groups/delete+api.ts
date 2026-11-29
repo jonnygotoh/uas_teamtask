@@ -1,4 +1,3 @@
-
 import { pool } from "../../../lib/db";
 
 export async function DELETE(request: Request) {
@@ -23,7 +22,7 @@ export async function DELETE(request: Request) {
     await connection.beginTransaction();
 
     const [groups]: any = await connection.query(
-      "SELECT group_id FROM groups WHERE group_id = ? FOR UPDATE",
+      "SELECT group_id FROM `groups` WHERE group_id = ? FOR UPDATE",
       [groupId]
     );
 
@@ -39,14 +38,14 @@ export async function DELETE(request: Request) {
       );
     }
 
-    // Keep tasks but detach them from the group.
+    // Preserve tasks and detach them from the deleted group
     await connection.query(
       "UPDATE tasks SET group_id = NULL WHERE group_id = ?",
       [groupId]
     );
 
     await connection.query(
-      "DELETE FROM groups WHERE group_id = ?",
+      "DELETE FROM `groups` WHERE group_id = ?",
       [groupId]
     );
 
